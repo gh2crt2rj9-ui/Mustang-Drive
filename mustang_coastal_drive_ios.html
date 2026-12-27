@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mustang — Coastal Drive</title>
+<style>
+:root{
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-right:env(safe-area-inset-right,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{
+  margin:0;width:100%;height:100%;overflow:hidden;
+  background:#071015;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;
+  touch-action:none;
+  overscroll-behavior:none;
+}
+body{position:fixed;inset:0}
+canvas{
+  position:fixed;left:0;top:0;width:100%;height:100%;
+  display:block;touch-action:none;
+}
+#ui{position:fixed;inset:0;color:#fff;pointer-events:none;text-shadow:0 2px 8px #000}
+#name{
+  position:absolute;top:calc(10px + var(--safe-top));left:calc(12px + var(--safe-left));
+  font-size:clamp(9px,2.2vw,12px);letter-spacing:.16em;opacity:.72;
+}
+#zone{
+  position:absolute;top:calc(10px + var(--safe-top));left:50%;transform:translateX(-50%);
+  font-size:clamp(9px,2.2vw,11px);letter-spacing:.18em;opacity:.8;white-space:nowrap;
+}
+#kmh{
+  position:absolute;top:calc(8px + var(--safe-top));right:calc(12px + var(--safe-right));
+  font-size:clamp(16px,4vw,21px);font-weight:800;font-variant-numeric:tabular-nums;
+}
+#sub{
+  position:absolute;top:calc(34px + var(--safe-top));right:calc(13px + var(--safe-right));
+  font-size:8px;letter-spacing:.1em;opacity:.55;
+}
+.controls{
+  position:absolute;left:0;right:0;bottom:0;
+  padding:
+    8px
+    calc(10px + var(--safe-right))
+    calc(8px + var(--safe-bottom))
+    calc(10px + var(--safe-left));
+  display:flex;justify-content:space-between;align-items:end;
+  pointer-events:auto;
+}
+.group{display:flex;gap:8px}
+button{
+  appearance:none;-webkit-appearance:none;
+  border:1px solid rgba(255,255,255,.22);
+  background:rgba(7,12,16,.48);color:#fff;
+  border-radius:17px;
+  width:clamp(58px,11vw,72px);height:clamp(54px,11vw,66px);
+  font-size:clamp(20px,4vw,25px);
+  font-weight:500;
+  touch-action:none;
+  -webkit-touch-callout:none;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 8px 28px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.09);
+}
+button:active,.on{background:rgba(255,255,255,.26);transform:scale(.97)}
+#acc{width:clamp(78px,15vw,96px);font-size:clamp(10px,2.5vw,13px);font-weight:800;letter-spacing:.06em}
+#overlay{
+  position:fixed;inset:0;display:grid;place-items:center;z-index:5;
+  padding:calc(18px + var(--safe-top)) calc(18px + var(--safe-right))
+          calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left));
+  background:radial-gradient(circle at 50% 40%,rgba(80,100,100,.18),rgba(0,0,0,.76));
+  color:#fff;
+}
+.card{
+  width:min(500px,calc(100vw - 32px));
+  max-height:calc(100vh - 32px);
+  overflow:auto;
+  padding:clamp(20px,5vw,30px);
+  border-radius:24px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(5,9,12,.68);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  text-align:center;box-shadow:0 30px 100px rgba(0,0,0,.5);
+}
+.card h1{margin:0 0 7px;font-size:clamp(28px,8vw,48px);letter-spacing:.05em}
+.card p{margin:0 0 18px;color:rgba(255,255,255,.74);font-size:clamp(12px,3.5vw,14px);line-height:1.45}
+#start{width:min(190px,70vw);height:50px;font-size:12px;letter-spacing:.13em}
+#portrait{
+  display:none;position:fixed;inset:0;z-index:9;background:#071015;color:#fff;
+  place-items:center;text-align:center;padding:35px;font-size:15px;
+}
+@media (orientation:portrait){
+  #portrait{display:grid}
+  #overlay{display:none!important}
+  #ui{display:none}
+}
+@media (max-height:430px){
+  #name,#zone{top:calc(6px + var(--safe-top))}
+  #kmh{top:calc(5px + var(--safe-top))}
+  #sub{top:calc(28px + var(--safe-top))}
+  .controls{padding-top:5px;padding-bottom:calc(5px + var(--safe-bottom))}
+  button{height:52px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="ui">
+  <div id="name">MUSTANG / COASTAL DRIVE</div>
+  <div id="zone">BORD DE MER</div>
+  <div id="kmh">86 km/h</div>
+  <div id="sub">LUMIÈRE CINÉMATIQUE</div>
+  <div class="controls">
+    <div class="group">
+      <button id="L">◀</button><button id="R">▶</button>
+    </div>
+    <div class="group">
+      <button id="B">−</button><button id="acc">ACCÉL.</button>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1>MUSTANG</h1>
+    <p>Une route cinématique continue : bord de mer lumineux, forêt plus sombre et montagne. Les transitions se font progressivement, sans coupure de décor.</p>
+    <button id="start">CONDUIRE</button>
+  </div>
+</div>
+<div id="portrait">Passe l'appareil en mode paysage.</div>
+
+<script>
+(() => {
+const c=document.getElementById('c'),x=c.getContext('2d',{alpha:false});
+let W=0,H=0,D=1,run=false,last=0,time=0,dist=0,speed=82,target=82,steer=0,car=0;
+const key={l:false,r:false,u:false,d:false};
+
+function resize(){D=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0)}
+addEventListener('resize',resize,{passive:true});addEventListener('orientationchange',()=>setTimeout(resize,120),{passive:true});resize();
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,p)=>a+(b-a)*p;
+const smooth=p=>p*p*(3-2*p);
+const n=v=>{let z=Math.sin(v*127.17)*43758.5453;return z-Math.floor(z)};
+const sn=v=>{let i=Math.floor(v),f=v-i,a=n(i),b=n(i+1);return lerp(a,b,smooth(f))};
+
+function zone(){
+  // Long overlapping zones: no hard scene cuts.
+  const seaEnd=1150, forestEnd=2350, mountainEnd=3550;
+  let sea=1,forest=0,mountain=0;
+  if(dist<seaEnd){
+    forest=clamp((dist-820)/500,0,1);
+  } else if(dist<forestEnd){
+    sea=1-clamp((dist-820)/700,0,1);
+    forest=1-clamp((dist-2050)/500,0,1);
+    mountain=clamp((dist-1900)/650,0,1);
+  } else {
+    sea=0; forest=1-clamp((dist-2700)/500,0,1); mountain=1;
+  }
+  // Normalize soft weights.
+  let s=sea,f=forest,m=mountain,sum=s+f+m;
+  return {sea:s/sum,forest:f/sum,mountain:m/sum};
+}
+
+function roadCenter(p){
+  return W/2
+    + Math.sin(dist*.0028+p*3.1)*W*.075
+    + Math.sin(dist*.0011+p*7.2)*W*.035
+    + Math.sin(dist*.00043)*W*.045;
+}
+function roadWidth(p){return lerp(W*.075,W*.68,p*p)}
+function horizon(){return H*.38}
+
+function mix(a,b,t){return lerp(a,b,t)}
+function hex(c){let v=parseInt(c.slice(1),16);return[(v>>16)&255,(v>>8)&255,v&255]}
+function rgb(a,b,t){let A=hex(a),B=hex(b);return`rgb(${~~mix(A[0],B[0],t)},${~~mix(A[1],B[1],t)},${~~mix(A[2],B[2],t)})`}
+
+function sky(z){
+  const sea=z.sea, dark=z.forest*.72+z.mountain*.6;
+  const top=rgb('#62b5d4','#314552',dark);
+  const bot=rgb('#f4d9a1','#9aa7a4',dark*.75);
+  const g=x.createLinearGradient(0,0,0,H*.68);g.addColorStop(0,top);g.addColorStop(1,bot);
+  x.fillStyle=g;x.fillRect(0,0,W,H*.7);
+
+  // Low warm sun. It remains visible at sea and filters through forest.
+  const sx=W*(.74-.12*z.forest), sy=H*(.18+.08*z.forest);
+  const glow=x.createRadialGradient(sx,sy,0,sx,sy,Math.min(W,H)*.27);
+  glow.addColorStop(0,`rgba(255,245,206,${.48*(1-z.mountain*.45)})`);
+  glow.addColorStop(1,'rgba(255,235,180,0)');
+  x.fillStyle=glow;x.fillRect(0,0,W,H*.68);
+
+  // atmospheric haze
+  x.fillStyle=`rgba(18,26,28,${.06+dark*.10})`;x.fillRect(0,0,W,H*.68);
+}
+
+function distant(z){
+  const y=horizon();
+  // Sea and coast remain present while the forest slowly takes over.
+  if(z.sea>.03){
+    x.fillStyle=`rgba(79,165,184,${z.sea*.82})`;x.fillRect(0,y,W,H*.20);
+    for(let i=0;i<5;i++){x.fillStyle=`rgba(255,255,255,${.11*z.sea})`;x.fillRect(0,y+10+i*13,W,2)}
+  }
+  // Rolling land
+  x.fillStyle=`rgba(70,80,70,${.38+z.forest*.34})`;
+  x.beginPath();x.moveTo(0,y+32);
+  for(let q=0;q<=W;q+=25)x.lineTo(q,y-5-sn(q*.009+dist*.0005)*55);
+  x.lineTo(W,y+55);x.lineTo(0,y+55);x.closePath();x.fill();
+
+  if(z.mountain>.03){
+    x.fillStyle=`rgba(65,79,84,${z.mountain*.72})`;
+    x.beginPath();x.moveTo(0,y+32);
+    for(let q=0;q<=W;q+=38)x.lineTo(q,y-15-sn(q*.012+4)*125*z.mountain);
+    x.lineTo(W,y+60);x.lineTo(0,y+60);x.closePath();x.fill();
+    x.fillStyle=`rgba(220,225,220,${z.mountain*.30})`;
+    x.beginPath();x.moveTo(W*.42,y-10);x.lineTo(W*.50,y-105);x.lineTo(W*.58,y-10);x.closePath();x.fill();
+  }
+}
+
+function roadside(z){
+  const hy=horizon();
+  // Forest trees fade in/out gradually.
+  const amount=34;
+  for(let i=0;i<amount;i++){
+    let p=((i*.137+dist*.00038)%1), yy=lerp(hy+6,H*.91,p*p), cx=roadCenter(p), rw=roadWidth(p);
+    let side=i%2?-1:1, xx=cx+side*rw*(1.22+sn(i*3.7)*.9), h=lerp(18,140,p);
+    const treeA=clamp(z.forest*.95 + z.mountain*.28,0,1);
+    if(treeA>.01){
+      x.fillStyle=`rgba(48,55,43,${treeA})`;x.fillRect(xx-4,yy-h*.46,8,h*.46);
+      x.fillStyle=`rgba(32,66,45,${treeA})`;
+      x.beginPath();x.arc(xx,yy-h*.65,h*.25,0,Math.PI*2);x.fill();
+      x.beginPath();x.arc(xx-h*.13,yy-h*.52,h*.22,0,Math.PI*2);x.fill();
+    }
+  }
+
+  if(z.sea>.08){
+    x.fillStyle=`rgba(192,180,143,${z.sea*.72})`;x.fillRect(0,hy+18,W,H*.23);
+    x.fillStyle=`rgba(70,85,72,${z.sea*.65})`;
+    for(let i=0;i<12;i++){
+      let xx=(i*139-dist*.12)%W, yy=hy+22+(i%4)*19;
+      x.fillRect(xx,yy-22,3,22);x.beginPath();x.arc(xx+2,yy-26,12,0,Math.PI*2);x.fill();
+    }
+  }
+}
+
+function road(z){
+  const hy=horizon(),N=42;
+  for(let i=0;i<N-1;i++){
+    let p=i/(N-1),q=(i+1)/(N-1),y1=lerp(hy,H*1.03,p*p),y2=lerp(hy,H*1.03,q*q);
+    let c1=roadCenter(p),c2=roadCenter(q),w1=roadWidth(p),w2=roadWidth(q);
+    let shoulder=rgb('#b5a981','#6d716c',z.forest*.72+z.mountain*.8);
+    x.fillStyle=shoulder;x.beginPath();x.moveTo(c1-w1*1.16,y1);x.lineTo(c1+w1*1.16,y1);x.lineTo(c2+w2*1.16,y2);x.lineTo(c2-w2*1.16,y2);x.closePath();x.fill();
+    let asphalt=rgb('#545758','#353a3d',z.forest*.32+z.mountain*.38);
+    x.fillStyle=asphalt;x.beginPath();x.moveTo(c1-w1,y1);x.lineTo(c1+w1,y1);x.lineTo(c2+w2,y2);x.lineTo(c2-w2,y2);x.closePath();x.fill();
+
+    // Wet-looking highlights, strongest by sea and in the shaded forest.
+    let wet=.20*z.sea+.12*z.forest+.07*z.mountain;
+    if(wet>.01){
+      x.fillStyle=`rgba(255,236,190,${wet*(1-p)*.65})`;
+      x.beginPath();x.moveTo(c1-w1*.48,y1);x.lineTo(c1+w1*.48,y1);x.lineTo(c2+w2*.48,y2);x.lineTo(c2-w2*.48,y2);x.closePath();x.fill();
+    }
+    if(i%5===0){
+      x.fillStyle=`rgba(235,231,211,${.52-.25*p})`;
+      let mw=Math.max(1,w1*.012);
+      x.fillRect(c1-w1*.87,y1,mw,Math.max(1,(y2-y1)*.7));
+      x.fillRect(c1+w1*.87,y1,mw,Math.max(1,(y2-y1)*.7));
+    }
+  }
+}
+
+const traffic=[];
+function initTraffic(){
+  traffic.length=0;
+  for(let i=0;i<7;i++)traffic.push({d:220+i*150+Math.random()*180,lane:(i%3-1)*.48,s:45+Math.random()*38,color:['#e8e4d7','#315d89','#4b4c4a','#c7b9a2'][i%4]});
+}
+initTraffic();
+
+function carTraffic(o){
+  let rel=o.d-dist;if(rel<-50){o.d+=2600;return}
+  if(rel>1250)return;
+  let p=clamp(rel/1300,0,1),y=lerp(horizon()+4,H*.76,p*p),cx=roadCenter(p),rw=roadWidth(p);
+  let xx=cx+o.lane*rw, sc=lerp(.18,.62,p);
+  x.save();x.translate(xx,y);x.scale(sc,sc);
+  x.fillStyle='rgba(0,0,0,.28)';x.beginPath();x.ellipse(0,18,48,10,0,0,Math.PI*2);x.fill();
+  x.fillStyle=o.color;x.beginPath();x.roundRect(-42,-15,84,32,8);x.fill();
+  x.fillStyle='#182a35';x.beginPath();x.roundRect(-25,-26,50,17,5);x.fill();
+  x.fillStyle='#d9d4c6';x.fillRect(-32,2,64,3);
+  x.restore();
+}
+
+function particles(z){
+  let count=18+~~(z.forest*18);
+  for(let i=0;i<count;i++){
+    let p=((i*.079+time*(.08+speed/900))%1),y=lerp(H*.43,H*.90,p*p),cx=roadCenter(p),spread=lerp(5,175,p);
+    let xx=cx+(n(i*8.2)-.5)*spread;
+    x.fillStyle=`rgba(208,190,151,${(1-p)*(.10+.18*z.forest)})`;
+    x.beginPath();x.arc(xx,y,lerp(.4,2.1,p),0,Math.PI*2);x.fill();
+  }
+}
+
+function mustang(){
+  const cx=W/2+car*W*.16, y=H*.75, s=Math.min(W/1000,H/700);
+  x.save();x.translate(cx,y);x.rotate(steer*.025);
+  x.fillStyle='rgba(0,0,0,.45)';x.beginPath();x.ellipse(0,46,170*s,28*s,0,0,Math.PI*2);x.fill();
+
+  // rear wheels
+  x.fillStyle='#0d1011';x.fillRect(-126*s,4*s,42*s,82*s);x.fillRect(84*s,4*s,42*s,82*s);
+  x.fillStyle='#71716d';x.fillRect(-117*s,20*s,22*s,47*s);x.fillRect(95*s,20*s,22*s,47*s);
+
+  // modern Mustang fastback silhouette
+  const body=x.createLinearGradient(0,-50,0,60);
+  body.addColorStop(0,'#d94c43');body.addColorStop(.38,'#a8212b');body.addColorStop(.75,'#651a22');body.addColorStop(1,'#2c1116');
+  x.fillStyle=body;x.beginPath();
+  x.moveTo(-154*s,38*s);x.quadraticCurveTo(-146*s,-5*s,-111*s,-18*s);
+  x.quadraticCurveTo(-72*s,-30*s,-49*s,-67*s);
+  x.quadraticCurveTo(0,-82*s,52*s,-63*s);
+  x.quadraticCurveTo(82*s,-49*s,111*s,-18*s);
+  x.quadraticCurveTo(146*s,-2*s,154*s,38*s);
+  x.quadraticCurveTo(72*s,62*s,-154*s,38*s);x.closePath();x.fill();
+
+  // rear glass
+  x.fillStyle='rgba(8,23,34,.88)';x.beginPath();
+  x.moveTo(-63*s,-22*s);x.quadraticCurveTo(-43*s,-54*s,0,-59*s);
+  x.quadraticCurveTo(45*s,-53*s,66*s,-20*s);x.lineTo(54*s,-4*s);x.lineTo(-54*s,-4*s);x.closePath();x.fill();
+  x.strokeStyle='rgba(226,230,226,.38)';x.lineWidth=2*s;x.stroke();
+
+  // trunk reflections
+  x.strokeStyle='rgba(255,220,190,.52)';x.lineWidth=2*s;x.beginPath();x.moveTo(-78*s,7*s);x.quadraticCurveTo(0,-7*s,78*s,7*s);x.stroke();
+  // triple-bar Mustang-style taillights
+  for(let side of [-1,1]){
+    for(let k=0;k<3;k++){
+      x.fillStyle='rgba(255,45,35,.95)';
+      x.roundRect(side*(54+k*12)*s-5*s,24*s,8*s,18*s,3*s);x.fill();
+    }
+  }
+  // bumper / exhaust / chrome highlights
+  x.fillStyle='#25292a';x.fillRect(-92*s,42*s,184*s,12*s);
+  x.fillStyle='#a7aaa5';x.fillRect(-112*s,51*s,224*s,5*s);
+  x.fillStyle='#171a1a';x.beginPath();x.arc(-53*s,57*s,8*s,0,Math.PI*2);x.fill();x.beginPath();x.arc(53*s,57*s,8*s,0,Math.PI*2);x.fill();
+  x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=2*s;x.beginPath();x.moveTo(-118*s,11*s);x.quadraticCurveTo(0,-13*s,118*s,11*s);x.stroke();
+  x.restore();
+}
+
+function lighting(z){
+  // Forest and mountain: progressively darker ambient, headlights illuminate the asphalt.
+  const dark=z.forest*.44+z.mountain*.34;
+  if(dark>.02){
+    const cx=W/2+car*W*.16, cy=H*.77;
+    const g=x.createRadialGradient(cx,cy-5,10,cx,cy-5,Math.min(W,H)*.48);
+    g.addColorStop(0,`rgba(255,246,210,${dark*.28})`);
+    g.addColorStop(.45,`rgba(255,230,170,${dark*.12})`);
+    g.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=g;x.fillRect(0,H*.35,W,H*.65);
+  }
+  const vign=x.createRadialGradient(W/2,H*.53,Math.min(W,H)*.22,W/2,H*.53,Math.max(W,H)*.78);
+  vign.addColorStop(.58,'rgba(0,0,0,0)');vign.addColorStop(1,`rgba(0,0,0,${.22+dark*.16})`);
+  x.fillStyle=vign;x.fillRect(0,0,W,H);
+}
+
+function frame(dt){
+  const z=zone();
+  sky(z);distant(z);roadside(z);road(z);
+  for(const o of traffic)carTraffic(o);
+  particles(z);lighting(z);mustang();
+
+  let labels=[['BORD DE MER',z.sea],['FORÊT',z.forest],['MONTAGNES',z.mountain)].sort((a,b)=>b[1]-a[1]);
+  document.getElementById('zone').textContent=labels[0][0];
+  document.getElementById('kmh').textContent=Math.round(speed)+' km/h';
+}
+
+function update(dt){
+  target=clamp(target+(key.u?115:0-(key.d?145:0))*dt,25,190);
+  speed+=(target-speed)*Math.min(1,dt*2.2);
+  let s=(key.l?-1:0)+(key.r?1:0);
+  steer+=(s-steer)*Math.min(1,dt*8);
+  car+=steer*dt*(.8+speed/170);car=clamp(car,-1.05,1.05);
+  dist+=speed*dt*.36;
+  if(dist>3550)dist=0;
+  time+=dt;
+  for(const o of traffic)o.d+=o.s*dt*.32;
+}
+
+function loop(now){
+  if(!run)return;
+  let dt=Math.min(.033,(now-last)/1000||.016);last=now;
+  update(dt);frame(dt);requestAnimationFrame(loop);
+}
+
+function hold(id,k){
+  const b=document.getElementById(id);
+  const on=e=>{e.preventDefault();key[k]=true;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(_){}};
+  const off=e=>{if(e)e.preventDefault();key[k]=false;b.classList.remove('on')};
+  b.addEventListener('pointerdown',on,{passive:false});
+  b.addEventListener('pointerup',off,{passive:false});
+  b.addEventListener('pointercancel',off,{passive:false});
+  b.addEventListener('lostpointercapture',off,{passive:false});
+}
+hold('L','l');hold('R','r');hold('acc','u');hold('B','d');
+
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft')key.l=true;if(e.key==='ArrowRight')key.r=true;
+  if(e.key==='ArrowUp')key.u=true;if(e.key==='ArrowDown')key.d=true;
+});
+addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft')key.l=false;if(e.key==='ArrowRight')key.r=false;
+  if(e.key==='ArrowUp')key.u=false;if(e.key==='ArrowDown')key.d=false;
+});
+
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gestureend',e=>e.preventDefault(),{passive:false});
+
+document.getElementById('start').onclick=()=>{
+  document.getElementById('overlay').style.display='none';
+  run=true;last=performance.now();requestAnimationFrame(loop);
+};
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){resize();last=performance.now()}
+});
+window.addEventListener('pageshow',()=>{resize();last=performance.now()});
+frame(0);
+})();
+</script>
+</body>
+</html>
